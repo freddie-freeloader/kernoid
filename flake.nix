@@ -66,7 +66,7 @@
               pkgs.wasm-bindgen-cli_0_2_129
               pkgs.llvmPackages.clang-unwrapped
               pkgs.llvmPackages.llvm
-	      pkgs.lld
+              pkgs.lld
             ];
 
             buildPhase = ''
@@ -212,7 +212,7 @@
 
             buildInputs = [
               pkgs.sqlite
-	      pkgs.aws-lc
+              pkgs.aws-lc
             ];
 
             preBuild = ''
@@ -288,6 +288,8 @@
                 SUBMISSIONS_PORT="''${KERNOID_SUBMISSIONS_PORT:-5465}"
                 IMAP_PORT="''${KERNOID_IMAP_PORT:-5143}"
                 IMAPS_PORT="''${KERNOID_IMAPS_PORT:-5993}"
+                LDAP_PORT="''${KERNOID_LDAP_PORT:-5389}"
+                LDAPS_PORT="''${KERNOID_LDAPS_PORT:-5636}"
 
                 KERNOID_PID=""
                 GARAGE_PID=""
@@ -408,6 +410,19 @@
                     ''
                   else
                     ''
+                      TLS_CERT="$STATE_DIR/mail-cert.pem"
+                      TLS_KEY="$STATE_DIR/mail-key.pem"
+                      if [ ! -f "$TLS_CERT" ] || [ ! -f "$TLS_KEY" ]; then
+                        openssl req -x509 -newkey rsa:4096 -nodes \
+                          -keyout "$TLS_KEY" \
+                          -out "$TLS_CERT" \
+                          -days 365 -subj "/CN=localhost" >/dev/null 2>&1
+                        chmod 600 "$TLS_KEY"
+                      fi
+
+                      export KERNOID__MAIL__TLS__CERTIFICATE="$TLS_CERT"
+                      export KERNOID__MAIL__TLS__KEY="$TLS_KEY"
+
                       export KERNOID__BLOB__KIND="s3"
                       export KERNOID__BLOB__ENDPOINT="http://127.0.0.1:$S3_PORT"
                       export KERNOID__BLOB__REGION="garage"
@@ -421,6 +436,8 @@
                       export KERNOID__SMTP__SUBMISSIONS_LISTEN="127.0.0.1:$SUBMISSIONS_PORT"
                       export KERNOID__IMAP__LISTEN="127.0.0.1:$IMAP_PORT"
                       export KERNOID__IMAP__TLS_LISTEN="127.0.0.1:$IMAPS_PORT"
+                      export KERNOID__LDAP__LISTEN="127.0.0.1:$LDAP_PORT"
+                      export KERNOID__LDAP__TLS_LISTEN="127.0.0.1:$LDAPS_PORT"
                     ''
                 }
 
@@ -474,6 +491,18 @@
               PG_PORT="''${KERNOID_PG_PORT:-5432}"
               HTTP_PORT="''${KERNOID_HTTP_PORT:-8080}"
               S3_PORT="''${KERNOID_S3_PORT:-3900}"
+              SMTP_PORT="''${KERNOID_SMTP_PORT:-2525}"
+              SUBMISSION_PORT="''${KERNOID_SUBMISSION_PORT:-5587}"
+              SUBMISSIONS_PORT="''${KERNOID_SUBMISSIONS_PORT:-5465}"
+              IMAP_PORT="''${KERNOID_IMAP_PORT:-5143}"
+              IMAPS_PORT="''${KERNOID_IMAPS_PORT:-5993}"
+              LDAP_PORT="''${KERNOID_LDAP_PORT:-5389}"
+              LDAPS_PORT="''${KERNOID_LDAPS_PORT:-5636}"
+
+              if [ -f "$STATE_DIR/mail-cert.pem" ] && [ -f "$STATE_DIR/mail-key.pem" ]; then
+                export KERNOID__MAIL__TLS__CERTIFICATE="$STATE_DIR/mail-cert.pem"
+                export KERNOID__MAIL__TLS__KEY="$STATE_DIR/mail-key.pem"
+              fi
 
               export KERNOID__DATABASE__URL="postgres://kernoid_app:$KERNOID_APP_PASSWORD@127.0.0.1:$PG_PORT/kernoid"
               export KERNOID__BLOB__KIND="s3"
@@ -486,6 +515,14 @@
               export KERNOID__ENCRYPTION__MAIN_KEY="$KERNOID_MAIN_KEY"
               export KERNOID__HTTP__PUBLIC_SCHEME="''${KERNOID__HTTP__PUBLIC_SCHEME:-http}"
               export KERNOID__HTTP__PUBLIC_PORT="''${KERNOID__HTTP__PUBLIC_PORT:-$HTTP_PORT}"
+              export KERNOID__SMTP__HOSTNAME="''${KERNOID_MAIL_HOSTNAME:-mail.localhost}"
+              export KERNOID__SMTP__LISTEN="127.0.0.1:$SMTP_PORT"
+              export KERNOID__SMTP__SUBMISSION_LISTEN="127.0.0.1:$SUBMISSION_PORT"
+              export KERNOID__SMTP__SUBMISSIONS_LISTEN="127.0.0.1:$SUBMISSIONS_PORT"
+              export KERNOID__IMAP__LISTEN="127.0.0.1:$IMAP_PORT"
+              export KERNOID__IMAP__TLS_LISTEN="127.0.0.1:$IMAPS_PORT"
+              export KERNOID__LDAP__LISTEN="127.0.0.1:$LDAP_PORT"
+              export KERNOID__LDAP__TLS_LISTEN="127.0.0.1:$LDAPS_PORT"
 
               exec kernoid "$@"
             '';
